@@ -6,8 +6,9 @@
 
 **Sail to the first shrine in your first five seconds, then roam a whole
 island to relight all twelve.** Lanternfall Isle is a complete original
-open-world adventure for [make.fun](https://make.fun)'s best open-world
-game bounty: one hand-shaped island, eight biomes, a living village, and
+open-world adventure for [make.fun](https://make.fun)'s
+[best open-world game bounty](https://make.fun/bounty/best-open-world-game-20261224-0000):
+one hand-shaped island, eight biomes, a living village, and
 twelve dark lantern shrines waiting for their keeper.
 
 ![Sailing to the Islet of First Light](screenshots/1-sail.jpg)
