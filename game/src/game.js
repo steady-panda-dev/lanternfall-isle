@@ -4,7 +4,9 @@
 // biomes — harbour village, pinewood, autumn grove, meadow, marsh, snowy
 // peak — fighting thorn sprites, spitters and stone brutes, gathering and
 // crafting, taking village quests, and relighting all twelve lantern
-// shrines through a living day/night cycle. Everything is drawn in code;
+// shrines through a living day/night cycle — choosing a shrine blessing
+// after each relighting, hunting six hidden treasure chests, and fishing
+// from the dock between quests. Everything is drawn in code;
 // every sound is synthesized (see audio.js). No network, no assets.
 
 import { initAudio, setMuted, isMuted, setRain, sfx, ambient } from './audio.js';
@@ -143,13 +145,43 @@ terrain.width = WORLD_W / 2; terrain.height = WORLD_H / 2;
   }
   // Speckle detail: grass tufts, meadow flowers, marsh reeds, snow sparkle.
   const r = mulberry(777);
-  for (let i = 0; i < 15000; i++) {
+  for (let i = 0; i < 30000; i++) {
     const x = r() * WORLD_W, y = r() * WORLD_H;
     const b = biomeAt(x, y);
     if (b === 'water') continue;
-    if (b === 'meadow' && r() < 0.3) {
-      g.fillStyle = ['#f6d860', '#f2f0f8', '#ef9db8', '#c9a6e8'][(r() * 4) | 0];
-      g.fillRect(x, y, 4, 4);
+    if ((b === 'meadow' || b === 'village' || b === 'islet') && r() < 0.34) {
+      // Flower patches: a soft cluster, not single pixels.
+      const fc = ['#f6d860', '#f2f0f8', '#ef9db8', '#c9a6e8', '#f28a6a'][(r() * 5) | 0];
+      g.fillStyle = fc;
+      for (let k = 0; k < 5; k++) g.fillRect(x + (r() - 0.5) * 26, y + (r() - 0.5) * 16, 4.4, 4.4);
+      g.fillStyle = 'rgba(255,255,255,.75)';
+      g.fillRect(x, y, 2.4, 2.4);
+    } else if (b === 'beach') {
+      // Sand ripples + pebbles + the odd shell.
+      if (r() < 0.55) {
+        g.strokeStyle = 'rgba(180,150,95,.5)'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(x - 13, y);
+        g.quadraticCurveTo(x, y - 4.5, x + 13, y); g.stroke();
+      } else {
+        g.fillStyle = ['#c9bda6', '#b3a58c', '#f2e4d8', '#e8c8c0'][(r() * 4) | 0];
+        g.beginPath(); g.ellipse(x, y, 3.6 + r() * 3, 2.6 + r() * 2, r() * 3, 0, TAU); g.fill();
+      }
+    } else if (b === 'highland' || b === 'pine' || b === 'autumn' || b === 'southwood') {
+      // Grass blades / fallen leaves / scree, by biome.
+      if (b === 'autumn' && r() < 0.6) {
+        g.fillStyle = ['rgba(201,106,46,.55)', 'rgba(217,138,58,.5)', 'rgba(184,84,62,.45)'][(r() * 3) | 0];
+        g.beginPath(); g.ellipse(x, y, 7 + r() * 7, 3.6 + r() * 3, r() * 3, 0, TAU); g.fill();
+      } else if (b === 'highland' && r() < 0.5) {
+        g.fillStyle = r() < 0.5 ? 'rgba(110,114,100,.6)' : 'rgba(190,192,170,.55)';
+        g.beginPath(); g.ellipse(x, y, 4 + r() * 5, 3 + r() * 3, r() * 3, 0, TAU); g.fill();
+      } else {
+        g.strokeStyle = 'rgba(30,80,35,.4)'; g.lineWidth = 1.8;
+        for (let k = -1; k <= 1; k++) {
+          g.beginPath(); g.moveTo(x + k * 3.4, y);
+          g.quadraticCurveTo(x + k * 4.4, y - 6, x + k * 5.4 + (r() - 0.5) * 4, y - 10 - r() * 5);
+          g.stroke();
+        }
+      }
     } else if (b === 'marsh') {
       g.strokeStyle = 'rgba(70,100,50,.7)'; g.lineWidth = 2;
       g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 6, y - 12 - r() * 10); g.stroke();
@@ -205,6 +237,63 @@ for (let i = 0; i < 10; i++) {
   lanternPosts.push({ x: VILLAGE.x + Math.cos(a) * 215, y: VILLAGE.y + Math.sin(a) * 165 });
 }
 lanternPosts.push({ x: 1180, y: 1935 }, { x: 1360, y: 1935 }, { x: 1425, y: 2030 });
+// Lamp posts along the walked paths, so roads glow after dark.
+for (const [x, y] of [[1150, 1660], [1400, 1360], [1700, 1130], [2300, 1090], [2620, 1190],
+  [1085, 1510], [1150, 1110], [2620, 1760], [2620, 2060], [2950, 1060], [2400, 2410],
+  [2950, 2290], [820, 2230], [3200, 840]]) lanternPosts.push({ x, y });
+
+// Village dressing: fences, crates, barrels, signposts naming the zones.
+const fences = [
+  { x1: 760, y1: 2060, x2: 1010, y2: 2060 }, { x1: 760, y1: 2060, x2: 760, y2: 2210 },
+  { x1: 1060, y1: 2210, x2: 1300, y2: 2210 }, { x1: 1300, y1: 2060, x2: 1300, y2: 2210 },
+  { x1: 700, y1: 1760, x2: 700, y2: 1960 }, { x1: 2520, y1: 1960, x2: 2760, y2: 1960 },
+  { x1: 2520, y1: 1960, x2: 2520, y2: 2140 },
+];
+const crates = [
+  { x: 1160, y: 1922, barrel: false }, { x: 1196, y: 1932, barrel: true },
+  { x: 1330, y: 1938, barrel: true }, { x: 1372, y: 1944, barrel: false },
+  { x: 896, y: 1888, barrel: false }, { x: 1052, y: 2096, barrel: true },
+  { x: 1124, y: 2090, barrel: false }, { x: 826, y: 2036, barrel: true },
+  { x: 1248, y: 2044, barrel: false },
+];
+const signposts = [
+  [1312, 1874, 'Lantern Lake'], [1092, 1506, 'Autumn Grove'], [2648, 1992, 'The Meadow'],
+  [2972, 972, 'Snowpeak'], [3268, 2332, 'Reed Marsh'], [852, 2196, 'Harbour'],
+  [2128, 2532, 'Southwood'], [1708, 796, 'Pinewood'], [620, 1352, 'Duskfall Cape'],
+].map(([x, y, label]) => ({ x, y, label }));
+
+// Six hidden treasure chests, one tucked into each far corner of the isle.
+const CHEST_DEFS = [
+  [742, 1730, 'behind the harbour houses', { ember: 6, potion: 1 }],
+  [958, 588, 'in the autumn grove', { arrow: 14, ember: 4 }],
+  [1836, 712, 'by the pinewood river', { ember: 8, herb: 4 }],
+  [3136, 902, 'among the highland ruins', { ember: 10, potion: 2 }],
+  [3586, 2368, 'at the marsh pond edge', { ember: 8, arrow: 10, potion: 1 }],
+  [2286, 2792, 'deep in the southwood', { ember: 12, potion: 2, arrow: 8 }],
+];
+const chests = CHEST_DEFS.map(([x, y, where, loot], i) => ({ x, y, where, loot, opened: false, seed: i * 3.7 }));
+
+// Reeds at the waterline and lily pads on still water.
+const reeds = [], lilypads = [];
+(function scatterWaterPlants() {
+  const r = mulberry(31337);
+  for (let i = 0; i < 9000 && reeds.length < 340; i++) {
+    const x = 160 + r() * (WORLD_W - 320), y = 160 + r() * (WORLD_H - 320);
+    if (isWater(x, y)) continue;
+    const nearWater = isWater(x + 34, y) || isWater(x - 34, y) || isWater(x, y + 34) || isWater(x, y - 34);
+    if (!nearWater && biomeAt(x, y) !== 'marsh') continue;
+    if (dist(x, y, VILLAGE.x, VILLAGE.y) < 300 && r() < 0.7) continue;
+    reeds.push({ x, y, seed: r() * 100, cattail: r() < 0.4 });
+  }
+  for (let i = 0; i < 5000 && lilypads.length < 130; i++) {
+    const inLake = r() < 0.55;
+    const c = inLake ? LAKE : MARSH_PONDS[(r() * MARSH_PONDS.length) | 0];
+    const a = r() * TAU, d = Math.sqrt(r()) * 0.86;
+    const x = c.x + Math.cos(a) * c.rx * d, y = c.y + Math.sin(a) * c.ry * d;
+    if (!isWater(x, y) || dist(x, y, ISLET.x, ISLET.y) < ISLET.r + 46) continue;
+    lilypads.push({ x, y, r: 11 + r() * 13, seed: r() * 100, flower: r() < 0.3 });
+  }
+})();
 
 const trees = [], rocks = [], herbs = [], bushes = [], pillars = [];
 (function scatter() {
@@ -293,7 +382,7 @@ function spawnEnemy(type, x, y, tier = 0) {
   enemies.push({
     type, x, y, hx: x, hy: y, hp: base.hp + Math.floor(tier / 3), maxHp: base.hp + Math.floor(tier / 3),
     vx: 0, vy: 0, state: 'idle', atkCd: 0, shootCd: 1 + rng() * 2, hurtT: 0,
-    wanderT: rng() * 3, tx: x, ty: y, ph: rng() * TAU, tier, chargeT: 0,
+    wanderT: rng() * 3, tx: x, ty: y, ph: rng() * TAU, tier, chargeT: 0, windup: 0,
   });
 }
 function seedEnemies() {
@@ -342,11 +431,12 @@ const G = {
   weather: 'clear', weatherT: 50, rainAmt: 0,
   cam: { x: 1250, y: 1980 },
   banner: null, toasts: [], dialogue: null,
-  panel: null,              // craft | quests | map
+  panel: null,              // craft | quests | map | blessing
+  blessingChoices: null, blessings: {}, fishing: null,
   prompt: '',
   shake: 0, winT: -1, deadT: 0,
   quests: { herbs: 0, sprites: 0, spriteKills: 0 },  // 0 none, 1 active, 2 done
-  stats: { felled: 0, gathered: 0, crafted: 0, deaths: 0 },
+  stats: { felled: 0, gathered: 0, crafted: 0, deaths: 0, chests: 0, fish: 0 },
   respawn: { x: VILLAGE.x, y: VILLAGE.y + 60 },
   started: false,
 };
@@ -354,7 +444,7 @@ const player = {
   x: 1240, y: 1980, vx: 0, vy: 0, dir: 1, face: 0, walkPh: 0, moving: false,
   hp: 10, maxHp: 10, stamina: 100, iframe: 0,
   inBoat: false, swingT: 0, swingCd: 0, bowCd: 0, hurtT: 0,
-  inv: { wood: 0, stone: 0, herb: 0, berry: 2, ember: 1, arrow: 8, potion: 1 },
+  inv: { wood: 0, stone: 0, herb: 0, berry: 2, ember: 1, arrow: 8, potion: 1, fish: 0 },
   torch: false, torchOn: false,
 };
 const boat = { x: 1470, y: 1980, vx: 0, vy: 0, angle: 0 };
@@ -390,6 +480,8 @@ function saveGame() {
       v: 1, lit: shrines.map(s => s.lit), inv: player.inv, hp: player.hp,
       x: player.x, y: player.y, boat: { x: boat.x, y: boat.y },
       torch: player.torch, quests: G.quests, stats: G.stats,
+      blessings: G.blessings, maxHp: player.maxHp,
+      chestsOpened: chests.map(c => c.opened),
       dayT: G.dayT, playTime: G.playTime, respawn: G.respawn,
     }));
   } catch { /* private mode etc. — play on without saving */ }
@@ -409,7 +501,11 @@ function applySave(s) {
   player.x = s.x; player.y = s.y;
   boat.x = s.boat.x; boat.y = s.boat.y;
   player.torch = !!s.torch; player.torchOn = player.torch;
-  G.quests = s.quests; G.stats = s.stats; G.dayT = s.dayT;
+  G.quests = s.quests; G.stats = Object.assign({ chests: 0, fish: 0 }, s.stats); G.dayT = s.dayT;
+  G.blessings = s.blessings || {};
+  player.maxHp = s.maxHp || 10;
+  player.hp = clamp(player.hp, 2, player.maxHp);
+  if (s.chestsOpened) chests.forEach((c, i) => c.opened = !!s.chestsOpened[i]);
   G.playTime = s.playTime; G.respawn = s.respawn;
   enemies = enemies.filter(e => !shrines.some(sh => sh.lit && dist(e.x, e.y, sh.x, sh.y) < 320));
 }
@@ -418,10 +514,13 @@ function resetGame() {
   Object.assign(player, {
     x: 1240, y: 1980, vx: 0, vy: 0, hp: 10, stamina: 100, inBoat: false, torch: false, torchOn: false,
   });
-  player.inv = { wood: 0, stone: 0, herb: 0, berry: 2, ember: 1, arrow: 8, potion: 1 };
+  player.inv = { wood: 0, stone: 0, herb: 0, berry: 2, ember: 1, arrow: 8, potion: 1, fish: 0 };
+  player.maxHp = 10;
+  G.blessings = {}; G.blessingChoices = null; G.fishing = null; G.panel = null;
+  chests.forEach(c => c.opened = false);
   boat.x = 1470; boat.y = 1980; boat.vx = boat.vy = 0;
   G.quests = { herbs: 0, sprites: 0, spriteKills: 0 };
-  G.stats = { felled: 0, gathered: 0, crafted: 0, deaths: 0 };
+  G.stats = { felled: 0, gathered: 0, crafted: 0, deaths: 0, chests: 0, fish: 0 };
   G.dayT = 0.16; G.playTime = 0; G.winT = -1;
   G.respawn = { x: VILLAGE.x, y: VILLAGE.y + 60 };
   campfires = [{ x: 1010, y: 2075, village: true }];
@@ -489,11 +588,100 @@ function objective() {
   return { text: `Relight the ${s.name}  (${n}/12)`, target: s };
 }
 
+// ---------------------------------------------------------------- blessings
+// Each relit shrine offers a pick-1-of-3 blessing; they stack all game.
+const BLESSINGS = [
+  { id: 'heart', glyph: '♥', name: 'Heart of the Hearth', desc: '+1 max heart, and heal 4 now',
+    apply: () => { player.maxHp += 2; player.hp = Math.min(player.maxHp, player.hp + 4); } },
+  { id: 'wind', glyph: '≋', name: 'Second Wind', desc: 'Stamina returns much faster',
+    apply: () => { player.stamina = 100; } },
+  { id: 'bow', glyph: '➶', name: 'Fletched Starlight', desc: 'Arrows strike +1 harder',
+    apply: () => { player.inv.arrow += 6; } },
+  { id: 'sails', glyph: '⛵', name: 'Swift Sails', desc: 'Your boat rides faster winds',
+    apply: () => { } },
+  { id: 'magnet', glyph: '✦', name: 'Ember Magnet', desc: 'Dropped loot drifts to you',
+    apply: () => { } },
+  { id: 'blade', glyph: '⚔', name: 'Lantern Blade', desc: 'Sword swings strike +1 harder',
+    apply: () => { } },
+  { id: 'boots', glyph: '»', name: 'Wayfarer Boots', desc: 'Walk and sprint faster',
+    apply: () => { } },
+  { id: 'lamp', glyph: '☀', name: 'Brighter Lamp', desc: 'Your light pool grows wider',
+    apply: () => { player.torch = true; player.torchOn = true; } },
+];
+const blessCount = id => G.blessings[id] || 0;
+let blessingCards = [];
+function offerBlessings() {
+  const pool = [...BLESSINGS];
+  G.blessingChoices = [];
+  for (let i = 0; i < 3; i++) G.blessingChoices.push(pool.splice((rng() * pool.length) | 0, 1)[0]);
+  G.panel = 'blessing';
+}
+function chooseBlessing(i) {
+  const b = G.blessingChoices && G.blessingChoices[i];
+  if (!b) return;
+  G.blessings[b.id] = blessCount(b.id) + 1;
+  b.apply();
+  G.blessingChoices = null;
+  G.panel = null;
+  banner('Blessing: ' + b.name, b.desc + (G.blessings[b.id] > 1 ? `  (×${G.blessings[b.id]})` : ''));
+  burst(player.x, player.y - 50, 36, ['#ffd76a', '#fff3c4', '#a8e8ff'], 170, 1.2, 4.4, -70);
+  sfx.quest();
+  saveGame();
+}
+function openChest(c) {
+  c.opened = true;
+  G.stats.chests++;
+  const parts = [];
+  for (const [k, v] of Object.entries(c.loot)) { player.inv[k] += v; parts.push(`+${v} ${k}`); }
+  burst(c.x, c.y - 30, 46, ['#ffd76a', '#ffb347', '#fff3c4', '#a8e8ff'], 220, 1.3, 5, -40);
+  banner('Treasure chest opened!', `${parts.join('  ·  ')}   —   chests found ${G.stats.chests} / 6`);
+  sfx.quest();
+  saveGame();
+}
+// Fishing: V casts near water, V again the moment the bobber dives.
+function fishingSpot() {
+  if (player.inBoat) return null;
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * TAU;
+    for (const r of [64, 96, 128]) {
+      const x = player.x + Math.cos(a) * r, y = player.y + Math.sin(a) * r;
+      if (isWater(x, y) && !onBridgeOrDock(x, y)) return { x, y };
+    }
+  }
+  return null;
+}
+function toggleFishing() {
+  if (G.fishing) {
+    const f = G.fishing;
+    G.fishing = null;
+    if (f.phase === 'bite') {
+      player.inv.fish++; G.stats.fish++;
+      floater(player.x, player.y - 62, '+1 lantern trout  (H to eat)', '#a8e8ff');
+      burst(f.x, f.y, 22, ['#cfeeff', '#8fd0e8', '#ffffff'], 150, 0.8, 4.4, 190);
+      sfx.pickup();
+    } else {
+      toast('Reeled in too soon — the fish are still circling');
+      sfx.splash();
+    }
+    return;
+  }
+  const spot = fishingSpot();
+  if (!spot) { toast('Stand by the water to fish (V casts a line)'); return; }
+  G.fishing = { phase: 'wait', t: 0, biteAt: 1.6 + rng() * 2.8, x: spot.x, y: spot.y };
+  player.face = Math.atan2(spot.y - player.y, spot.x - player.x);
+  player.dir = Math.cos(player.face) >= 0 ? 1 : -1;
+  sfx.splash();
+}
+
 // ---------------------------------------------------------------- interactions
 function tryInteract() {
   // Relight a shrine.
   for (const s of shrines) {
     if (!s.lit && dist(player.x, player.y, s.x, s.y) < 105) { relight(s); return; }
+  }
+  // Open a treasure chest.
+  for (const c of chests) {
+    if (!c.opened && dist(player.x, player.y, c.x, c.y) < 82) { openChest(c); return; }
   }
   // Talk to a villager.
   for (const n of npcs) {
@@ -551,6 +739,11 @@ function relight(s) {
   burst(s.x, s.y - 70, 40, ['#ffffff', '#ffe9b0'], 120, 2.2, 3, -90);
   banner(`Shrine ${n} of 12 relit`, s.name + ' burns again  ·  +2 embers');
   sfx.shrine();
+  if (n < 12) {
+    toast(`Shrine ${n} of 12 relit — choose a blessing`, '#ffe9b0');
+    G.banner = null;
+    offerBlessings();
+  }
   G.shake = Math.max(G.shake, 3);
   enemies = enemies.filter(e => dist(e.x, e.y, s.x, s.y) > 300 || e.hp < e.maxHp);
   saveGame();
@@ -624,7 +817,7 @@ function swingSword() {
     const d = dist(player.x, player.y, e.x, e.y);
     if (d < reach + ENEMY_TYPES[e.type].r &&
         Math.abs(angDiff(Math.atan2(e.y - player.y, e.x - player.x), player.face)) < 1.15) {
-      damageEnemy(e, 2, player.face);
+      damageEnemy(e, 2 + blessCount('blade'), player.face);
     }
   }
   for (const t of trees) {
@@ -654,7 +847,7 @@ function shootBow() {
   const mw = mouseWorld();
   const a = Math.atan2(mw.y - player.y, mw.x - player.x);
   player.face = a; player.dir = Math.cos(a) >= 0 ? 1 : -1;
-  arrows.push({ x: player.x, y: player.y - 24, vx: Math.cos(a) * 780, vy: Math.sin(a) * 780, t: 1.1 });
+  arrows.push({ x: player.x, y: player.y - 24, vx: Math.cos(a) * 780, vy: Math.sin(a) * 780, t: 1.1, dmg: 2 + blessCount('bow') });
   sfx.bow();
 }
 function damageEnemy(e, dmg, fromAngle) {
@@ -739,6 +932,37 @@ function update(dt) {
   setRain(G.rainAmt);
   ambient(dt, darkness() > 0.45);
 
+  // Blessing choice pauses the world until the keeper picks.
+  if (G.panel === 'blessing') {
+    for (let i = 0; i < 3; i++) if (hit(String(i + 1))) chooseBlessing(i);
+    if (hit('mouse0')) {
+      blessingCards.forEach((c, i) => {
+        if (mouse.x > c.x && mouse.x < c.x + c.w && mouse.y > c.y && mouse.y < c.y + c.h) chooseBlessing(i);
+      });
+    }
+    updateAmbientLife(dt);
+    updateCamera(dt);
+    return;
+  }
+  // Fishing timer.
+  if (G.fishing) {
+    const f = G.fishing;
+    f.t += dt;
+    if (f.phase === 'wait' && f.t >= f.biteAt) {
+      f.phase = 'bite'; f.t = 0;
+      floater(f.x, f.y - 34, '!', '#ffd76a');
+      burst(f.x, f.y, 12, ['#cfeeff', '#ffffff'], 110, 0.6, 4, 170);
+      sfx.splash();
+    } else if (f.phase === 'bite' && f.t > 0.8) {
+      G.fishing = null;
+      toast('It slipped the hook… cast again with V', '#ffb0a0');
+    }
+    if (key('w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright')) {
+      G.fishing = null;
+      toast('Line reeled in');
+    }
+  }
+
   // ---- player movement / sailing
   let mx = (key('d', 'arrowright') ? 1 : 0) - (key('a', 'arrowleft') ? 1 : 0);
   let my = (key('s', 'arrowdown') ? 1 : 0) - (key('w', 'arrowup') ? 1 : 0);
@@ -752,10 +976,10 @@ function update(dt) {
   player.hurtT = Math.max(0, player.hurtT - dt);
 
   if (player.inBoat) {
-    const accel = 340;
+    const accel = 340 + blessCount('sails') * 70;
     boat.vx += mx * accel * dt; boat.vy += my * accel * dt;
     boat.vx *= (1 - 0.85 * dt); boat.vy *= (1 - 0.85 * dt);
-    const sp = Math.hypot(boat.vx, boat.vy), maxSp = 335;
+    const sp = Math.hypot(boat.vx, boat.vy), maxSp = 335 + blessCount('sails') * 48;
     if (sp > maxSp) { boat.vx *= maxSp / sp; boat.vy *= maxSp / sp; }
     const nx = boat.x + boat.vx * dt, ny = boat.y + boat.vy * dt;
     if (isWater(nx, boat.y) || onBridgeOrDock(nx, boat.y)) boat.x = nx; else boat.vx *= -0.25;
@@ -776,8 +1000,8 @@ function update(dt) {
   } else {
     const sprinting = key('shift') && player.moving && player.stamina > 1;
     if (sprinting) player.stamina = Math.max(0, player.stamina - 26 * dt);
-    else player.stamina = Math.min(100, player.stamina + 17 * dt);
-    const speed = sprinting ? 345 : 228;
+    else player.stamina = Math.min(100, player.stamina + (17 + blessCount('wind') * 13) * dt);
+    const speed = (sprinting ? 345 : 228) * (1 + blessCount('boots') * 0.09);
     if (player.moving) {
       moveEntity(player, mx * speed * dt, my * speed * dt);
       player.face = Math.atan2(my, mx);
@@ -805,18 +1029,25 @@ function update(dt) {
       floater(player.x, player.y - 56, '+2 health', '#f2a7c3'); sfx.eat();
     } else toast(player.inv.berry ? 'Health is already full' : 'No berries — harvest a bush with E');
   }
+  if (hit('v') && !G.panel) toggleFishing();
+  if (hit('h')) {
+    if (player.inv.fish > 0 && player.hp < player.maxHp) {
+      player.inv.fish--; player.hp = Math.min(player.maxHp, player.hp + 4);
+      floater(player.x, player.y - 56, '+4 health (lantern trout)', '#a8e8ff'); sfx.eat();
+    } else toast(player.inv.fish ? 'Health is already full' : 'No fish — press V by the water to fish');
+  }
   if (hit('t')) {
     if (player.torch) { player.torchOn = !player.torchOn; toast(player.torchOn ? 'Torch lit' : 'Torch doused'); }
     else toast('No torch yet — craft one with C (2 wood + 1 ember)');
   }
-  if (hit('c')) G.panel = G.panel === 'craft' ? null : 'craft';
-  if (hit('q')) G.panel = G.panel === 'quests' ? null : 'quests';
-  if (hit('n', 'tab')) G.panel = G.panel === 'map' ? null : 'map';
+  if (hit('c') && G.panel !== 'blessing') G.panel = G.panel === 'craft' ? null : 'craft';
+  if (hit('q') && G.panel !== 'blessing') G.panel = G.panel === 'quests' ? null : 'quests';
+  if (hit('n', 'tab') && G.panel !== 'blessing') G.panel = G.panel === 'map' ? null : 'map';
   if (G.panel === 'craft') {
     for (let i = 0; i < 4; i++) if (hit(String(i + 1))) craft(i);
   }
   if (hit('m')) { setMuted(!isMuted()); toast(isMuted() ? 'Sound off' : 'Sound on'); }
-  if (hit('p', 'escape')) { G.mode = 'pause'; }
+  if (hit('p', 'escape') && G.panel !== 'blessing') { G.mode = 'pause'; }
 
   // ---- pickups: herbs and drops
   for (const h of herbs) {
@@ -833,6 +1064,14 @@ function update(dt) {
   drops.forEach(d => d.t -= dt);
   drops = drops.filter(d => {
     if (d.t <= 0) return false;
+    const magnetR = blessCount('magnet') * 150;
+    if (magnetR && !player.inBoat) {
+      const dd = dist(d.x, d.y, player.x, player.y);
+      if (dd < magnetR && dd > 8) {
+        d.x += (player.x - d.x) / dd * 340 * dt;
+        d.y += (player.y - d.y) / dd * 340 * dt;
+      }
+    }
     if (!player.inBoat && dist(player.x, player.y, d.x, d.y) < 40) {
       if (d.kind === 'ember') { player.inv.ember++; floater(d.x, d.y - 34, '+1 ember', '#ffb347'); sfx.ember(); }
       if (d.kind === 'heart') { player.hp = Math.min(player.maxHp, player.hp + 2); floater(d.x, d.y - 34, '+2 health', '#f28aa0'); sfx.eat(); }
@@ -849,7 +1088,7 @@ function update(dt) {
     if (a.t <= 0) return false;
     for (const e of enemies) {
       if (!e.dead && dist(a.x, a.y, e.x, e.y - 20) < ENEMY_TYPES[e.type].r + 8) {
-        damageEnemy(e, 2, Math.atan2(a.vy, a.vx));
+        damageEnemy(e, a.dmg || 2, Math.atan2(a.vy, a.vx));
         return false;
       }
     }
@@ -904,6 +1143,9 @@ function updatePrompt() {
   for (const s of shrines) if (!s.lit && dist(player.x, player.y, s.x, s.y) < 105) {
     G.prompt = `E — Relight the ${s.name}`; return;
   }
+  for (const c of chests) if (!c.opened && dist(player.x, player.y, c.x, c.y) < 82) {
+    G.prompt = 'E — Open the treasure chest'; return;
+  }
   for (const n of npcs) if (dist(player.x, player.y, n.x, n.y) < 78) {
     G.prompt = `E — Talk to ${n.name} the ${n.role}`; return;
   }
@@ -913,9 +1155,15 @@ function updatePrompt() {
   for (const b of bushes) if (b.berries > 0 && dist(player.x, player.y, b.x, b.y) < 70) {
     G.prompt = 'E — Harvest berries'; return;
   }
-  if (dist(player.x, player.y, boat.x, boat.y) < 150) {
-    G.prompt = litCount() === 0 ? 'E — Sail to the First Shrine' : 'E — Board the boat';
+  if (G.fishing) {
+    G.prompt = G.fishing.phase === 'bite' ? 'V — Reel it in!' : 'Fishing… wait for the bobber to dive';
+    return;
   }
+  if (dist(player.x, player.y, boat.x, boat.y) < 150) {
+    G.prompt = (litCount() === 0 ? 'E — Sail to the First Shrine' : 'E — Board the boat') + '  ·  V fish';
+    return;
+  }
+  if (fishingSpot()) G.prompt = 'V — Cast a fishing line';
 }
 
 function updateEnemies(dt) {
@@ -948,11 +1196,23 @@ function updateEnemies(dt) {
         }
       } else if (e.type === 'brute') {
         e.chargeT -= dt;
-        if (dP < 300 && dP > 120 && e.chargeT <= 0) {
-          e.chargeT = 3.2; e.vx += Math.cos(a) * 430; e.vy += Math.sin(a) * 430;
-          sfx.brute(); G.shake = Math.max(G.shake, 2);
+        if (e.windup > 0) {
+          // Telegraph: paws the ground, dust rising, then charges.
+          e.windup -= dt;
+          if (rng() < 0.55) particles.push({
+            x: e.x + (rng() - 0.5) * 56, y: e.y + 18, vx: (rng() - 0.5) * 60, vy: -26 - rng() * 30,
+            t: 0.55, maxT: 0.55, size: 5 + rng() * 4, color: 'rgba(190,170,140,.65)', grav: -20,
+          });
+          if (e.windup <= 0) {
+            e.vx += Math.cos(a) * 470; e.vy += Math.sin(a) * 470;
+            sfx.brute(); G.shake = Math.max(G.shake, 3);
+          }
+        } else if (dP < 320 && dP > 120 && e.chargeT <= 0) {
+          e.chargeT = 3.4; e.windup = 0.52;
+          floater(e.x, e.y - 122, '!', '#ff9a7a');
+        } else {
+          moveEntity(e, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt, 24);
         }
-        moveEntity(e, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt, 24);
       } else {
         const wob = Math.sin(e.ph * 1.7) * 0.55;
         moveEntity(e, Math.cos(a + wob) * sp * dt, Math.sin(a + wob) * sp * dt, 14);
@@ -1084,12 +1344,50 @@ function drawWorld() {
     }
   }
   ctx.globalAlpha = 1;
+  // Foam lace along the shoreline.
+  ctx.strokeStyle = 'rgba(240,252,255,.75)'; ctx.lineWidth = 2.6;
+  for (let gy = Math.floor(vy1 / 52); gy * 52 < vy2; gy++) {
+    for (let gx = Math.floor(vx1 / 52); gx * 52 < vx2; gx++) {
+      const hx = gx * 52 + hash2(gx, gy) * 30, hy = gy * 52 + hash2(gy, gx) * 30;
+      if (!isWater(hx, hy)) continue;
+      if (isWater(hx + 30, hy) && isWater(hx - 30, hy) && isWater(hx, hy + 30) && isWater(hx, hy - 30)) continue;
+      const ph = 0.5 + Math.sin(G.time * 2.1 + hash2(gx * 5, gy * 9) * TAU) * 0.5;
+      ctx.globalAlpha = 0.14 + ph * 0.4;
+      ctx.beginPath();
+      ctx.arc(hx, hy, 9 + ph * 7, hash2(gx, gy * 3) * TAU, hash2(gx, gy * 3) * TAU + 2.4);
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  // Lantern reflections shimmering on the water.
+  const reflect = (x, y, w, len, color) => {
+    if (!inView(x, y, 60) || !isWater(x, y + 26)) return;
+    ctx.strokeStyle = color; ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const yy = y + 14 + i * (len / 6);
+      if (!isWater(x, yy)) break;
+      const sway = Math.sin(G.time * 2.6 + i * 1.7 + x * 0.01) * (3 + i * 1.6);
+      ctx.globalAlpha = 0.5 - i * 0.075;
+      ctx.lineWidth = 3.4 - i * 0.4;
+      ctx.beginPath();
+      ctx.moveTo(x - w / 2 + sway, yy);
+      ctx.lineTo(x + w / 2 + sway, yy);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  };
+  for (const s of shrines) reflect(s.x, s.y + 30, s.lit ? 46 : 22, 118, s.lit ? '#ffca6a' : '#9fc4d8');
+  for (const l of lanternPosts) reflect(l.x + 16, l.y - 6, 17, 62, '#ffca6a');
+  reflect(boat.x + 76 * player.dir, boat.y + 16, 20, 74, '#ffd76a');
+  for (const h of houses) reflect(h.x, h.y + h.h / 2, 30, 56, '#ffca6a');
 
   drawDockAndBridges(inView);
   // Ground layer: herbs, bushes, drops, campfires.
   for (const h of herbs) if (!h.taken && inView(h.x, h.y)) drawHerb(h);
   for (const b of bushes) if (inView(b.x, b.y)) drawBush(b);
   for (const d of drops) if (inView(d.x, d.y)) drawDrop(d);
+  for (const lp of lilypads) if (inView(lp.x, lp.y)) drawLilypad(lp);
+  for (const rd of reeds) if (inView(rd.x, rd.y)) drawReed(rd);
   for (const c of campfires) if (inView(c.x, c.y)) drawCampfire(c);
 
   // Y-sorted standing things.
@@ -1100,6 +1398,10 @@ function drawWorld() {
   for (const h of houses) if (inView(h.x, h.y, 120)) standing.push([h.y + 40, () => drawHouse(h)]);
   for (const s of stalls) if (inView(s.x, s.y)) standing.push([s.y + 20, () => drawStall(s)]);
   for (const l of lanternPosts) if (inView(l.x, l.y)) standing.push([l.y, () => drawLanternPost(l)]);
+  for (const f of fences) if (inView((f.x1 + f.x2) / 2, (f.y1 + f.y2) / 2, 220)) standing.push([Math.max(f.y1, f.y2), () => drawFence(f)]);
+  for (const c of crates) if (inView(c.x, c.y)) standing.push([c.y + 8, () => drawCrate(c)]);
+  for (const sp of signposts) if (inView(sp.x, sp.y)) standing.push([sp.y, () => drawSignpost(sp)]);
+  for (const c of chests) if (inView(c.x, c.y)) standing.push([c.y + 10, () => drawChest(c)]);
   for (const s of shrines) if (inView(s.x, s.y, 160)) standing.push([s.y + 30, () => drawShrine(s)]);
   for (const w of wildlife) if (inView(w.x, w.y)) standing.push([w.y, () => drawWildlife(w)]);
   for (const n of npcs) if (inView(n.x, n.y)) standing.push([n.y, () => drawPerson(n.x, n.y, n.color, n.dir, n.walkPh, false, n.name)]);
@@ -1107,6 +1409,7 @@ function drawWorld() {
   if (!player.inBoat || true) standing.push([player.y + 6, () => drawBoatAndPlayer()]);
   standing.sort((a, b) => a[0] - b[0]).forEach(([, fn]) => fn());
 
+  if (G.fishing) drawFishing();
   // Projectiles.
   for (const a of arrows) {
     const ang = Math.atan2(a.vy, a.vx);
@@ -1193,6 +1496,159 @@ function drawDockAndBridges(inView) {
   }
 }
 
+function drawReed(rd) {
+  const sway = Math.sin(G.time * 1.9 + rd.seed) * 3;
+  ctx.strokeStyle = '#4e7d46'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+  for (let i = -2; i <= 2; i++) {
+    const hgt = 30 + hash2(rd.seed, i) * 22;
+    ctx.beginPath(); ctx.moveTo(rd.x + i * 5, rd.y);
+    ctx.quadraticCurveTo(rd.x + i * 6 + sway * 0.5, rd.y - hgt * 0.6, rd.x + i * 7 + sway, rd.y - hgt);
+    ctx.stroke();
+  }
+  if (rd.cattail) {
+    ctx.fillStyle = '#7a4a2e';
+    rr(rd.x + sway - 3, rd.y - 52, 6.5, 17, 3); ctx.fill();
+  }
+}
+function drawLilypad(lp) {
+  const bob = Math.sin(G.time * 1.6 + lp.seed) * 1.6;
+  ctx.fillStyle = 'rgba(20,60,50,.35)';
+  ctx.beginPath(); ctx.ellipse(lp.x, lp.y + 4 + bob, lp.r, lp.r * 0.42, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#4e8a52';
+  ctx.beginPath();
+  ctx.moveTo(lp.x, lp.y + bob);
+  ctx.arc(lp.x, lp.y + bob, lp.r, 0.5 + lp.seed, TAU - 0.5 + lp.seed);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#5d9a5e';
+  ctx.beginPath(); ctx.ellipse(lp.x - lp.r * 0.3, lp.y - lp.r * 0.22 + bob, lp.r * 0.42, lp.r * 0.2, -0.4, 0, TAU); ctx.fill();
+  if (lp.flower) {
+    ctx.fillStyle = '#f2b8d0';
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * TAU;
+      ctx.beginPath();
+      ctx.ellipse(lp.x + Math.cos(a) * 5, lp.y + bob + Math.sin(a) * 3 - 3, 5.4, 3.4, a, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ffd76a';
+    ctx.beginPath(); ctx.arc(lp.x, lp.y + bob - 3, 3.2, 0, TAU); ctx.fill();
+  }
+}
+function drawFence(f) {
+  const len = dist(f.x1, f.y1, f.x2, f.y2);
+  const posts = Math.max(2, Math.round(len / 52));
+  ctx.strokeStyle = '#8a6540'; ctx.lineCap = 'round';
+  for (const off of [-16, -30]) {
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(f.x1, f.y1 + off); ctx.lineTo(f.x2, f.y2 + off); ctx.stroke();
+  }
+  for (let i = 0; i <= posts; i++) {
+    const x = lerp(f.x1, f.x2, i / posts), y = lerp(f.y1, f.y2, i / posts);
+    shadow(x + 2, y + 3, 8, 3.4, 0.16);
+    ctx.fillStyle = '#7a5636';
+    rr(x - 4.4, y - 40, 8.8, 42, 3); ctx.fill();
+    ctx.fillStyle = '#96703f';
+    rr(x - 4.4, y - 40, 3.6, 42, 2); ctx.fill();
+  }
+}
+function drawCrate(c) {
+  shadow(c.x + 4, c.y + 12, 24, 8, 0.2);
+  if (c.barrel) {
+    ctx.fillStyle = '#8a5a34';
+    ctx.beginPath(); ctx.ellipse(c.x, c.y - 8, 19, 24, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#a06a3e';
+    ctx.beginPath(); ctx.ellipse(c.x - 5, c.y - 14, 11, 16, 0.2, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#5d422a'; ctx.lineWidth = 3.4;
+    for (const yy of [-24, -8, 8]) {
+      ctx.beginPath(); ctx.ellipse(c.x, c.y + yy, 18.4, 5.4, 0, 0.15, Math.PI - 0.15); ctx.stroke();
+    }
+    ctx.fillStyle = '#c8a878';
+    ctx.beginPath(); ctx.ellipse(c.x, c.y - 30, 15, 5.4, 0, 0, TAU); ctx.fill();
+  } else {
+    ctx.fillStyle = '#a87c50';
+    rr(c.x - 21, c.y - 34, 42, 42, 4); ctx.fill();
+    ctx.fillStyle = '#bc8c5c';
+    rr(c.x - 21, c.y - 34, 42, 12, 4); ctx.fill();
+    ctx.strokeStyle = '#7a5636'; ctx.lineWidth = 3.4;
+    rr(c.x - 21, c.y - 34, 42, 42, 4); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(c.x - 21, c.y - 34); ctx.lineTo(c.x + 21, c.y + 8);
+    ctx.moveTo(c.x + 21, c.y - 34); ctx.lineTo(c.x - 21, c.y + 8);
+    ctx.stroke();
+  }
+}
+function drawSignpost(sp) {
+  shadow(sp.x + 3, sp.y + 4, 13, 5, 0.2);
+  ctx.fillStyle = '#6e4a2a';
+  rr(sp.x - 4, sp.y - 66, 8, 68, 3); ctx.fill();
+  ctx.fillStyle = '#8a6540';
+  rr(sp.x - 52, sp.y - 88, 104, 27, 6); ctx.fill();
+  ctx.strokeStyle = '#5d422a'; ctx.lineWidth = 2.6;
+  rr(sp.x - 52, sp.y - 88, 104, 27, 6); ctx.stroke();
+  ctx.fillStyle = '#ffd76a';
+  ctx.beginPath(); ctx.arc(sp.x, sp.y - 74.5, 4.4, 0, TAU); ctx.fill();
+  text(sp.label, sp.x, sp.y - 74, 14.5, '#f6eeda', 'center', 800);
+}
+function drawChest(c) {
+  shadow(c.x, c.y + 14, 34, 11, 0.24);
+  if (!c.opened) {
+    const pulse = 0.5 + Math.sin(G.time * 3.4 + c.seed) * 0.5;
+    ctx.fillStyle = `rgba(255,215,120,${0.16 + pulse * 0.16})`;
+    ctx.beginPath(); ctx.arc(c.x, c.y - 16, 40 + pulse * 8, 0, TAU); ctx.fill();
+    for (let i = 0; i < 3; i++) {
+      const a = G.time * 1.8 + i * TAU / 3 + c.seed;
+      ctx.fillStyle = '#ffe9a0';
+      ctx.beginPath();
+      ctx.arc(c.x + Math.cos(a) * 34, c.y - 22 + Math.sin(a) * 13, 2.8, 0, TAU);
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle = '#7a4a2e';
+  rr(c.x - 30, c.y - 24, 60, 36, 6); ctx.fill();
+  ctx.fillStyle = '#8f5a36';
+  if (c.opened) {
+    ctx.save(); ctx.translate(c.x - 30, c.y - 24); ctx.rotate(-0.85);
+    rr(0, -17, 60, 19, 8); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#ffd76a';
+    ctx.beginPath(); ctx.ellipse(c.x, c.y - 22, 24, 8, 0, 0, TAU); ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(c.x - 30, c.y - 22);
+    ctx.quadraticCurveTo(c.x, c.y - 52, c.x + 30, c.y - 22);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 4.4;
+  ctx.beginPath(); ctx.moveTo(c.x - 19, c.y - 34); ctx.lineTo(c.x - 19, c.y + 12); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(c.x + 19, c.y - 34); ctx.lineTo(c.x + 19, c.y + 12); ctx.stroke();
+  ctx.fillStyle = '#e8c15a';
+  rr(c.x - 8, c.y - 30, 16, 19, 4); ctx.fill();
+  ctx.fillStyle = '#6e4a10';
+  ctx.beginPath(); ctx.arc(c.x, c.y - 23, 3.6, 0, TAU); ctx.fill();
+  ctx.fillRect(c.x - 1.6, c.y - 23, 3.2, 7);
+}
+function drawFishing() {
+  const f = G.fishing;
+  const hx = player.x + player.dir * 20, hy = player.y - 34;
+  const bob = f.phase === 'bite' ? Math.sin(G.time * 30) * 4 : Math.sin(G.time * 2.6) * 2.2;
+  ctx.strokeStyle = '#6e4a2a'; ctx.lineWidth = 4.4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(hx, hy);
+  ctx.quadraticCurveTo(hx + player.dir * 44, hy - 42, f.x, f.y - 46 + bob * 0.4);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(240,248,255,.8)'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.moveTo(f.x, f.y - 46 + bob * 0.4); ctx.lineTo(f.x, f.y + bob); ctx.stroke();
+  ctx.strokeStyle = 'rgba(220,245,255,.55)'; ctx.lineWidth = 2.2;
+  for (let i = 0; i < 2; i++) {
+    const rr2 = 12 + ((G.time * 26 + i * 17) % 34);
+    ctx.globalAlpha = clamp(1 - rr2 / 46, 0, 1) * 0.7;
+    ctx.beginPath(); ctx.ellipse(f.x, f.y + 3, rr2, rr2 * 0.36, 0, 0, TAU); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#e84a5a';
+  ctx.beginPath(); ctx.arc(f.x, f.y - 4 + bob, 6, Math.PI, TAU); ctx.fill();
+  ctx.fillStyle = '#f6eeda';
+  ctx.beginPath(); ctx.arc(f.x, f.y - 4 + bob, 6, 0, Math.PI); ctx.fill();
+  if (f.phase === 'bite') text('!', f.x, f.y - 42 + bob, 30, '#ffd76a', 'center', 900);
+}
 function drawHerb(h) {
   const sway = Math.sin(G.time * 2 + h.seed) * 2;
   ctx.strokeStyle = '#4e7d46'; ctx.lineWidth = 2.4;
@@ -1415,11 +1871,32 @@ function drawHouse(h) {
   ctx.fillStyle = '#ffd76a';
   ctx.beginPath(); ctx.arc(h.x + 8, h.y + hh / 2 - 26, 3.4, 0, TAU); ctx.fill();
   for (const wx of [h.x - w / 2 + 24, h.x + w / 2 - 24]) {
+    if (darkness() > 0.18) {
+      const glow = ctx.createRadialGradient(wx, h.y + 11, 3, wx, h.y + 11, 52);
+      glow.addColorStop(0, 'rgba(255,205,110,.4)');
+      glow.addColorStop(1, 'rgba(255,180,70,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(wx, h.y + 11, 52, 0, TAU); ctx.fill();
+    }
     ctx.fillStyle = darkness() > 0.25 ? '#ffca6a' : '#a8c8d8';
     rr(wx - 12, h.y - 2, 24, 26, 4); ctx.fill();
     ctx.strokeStyle = '#8a6540'; ctx.lineWidth = 3; ctx.stroke();
     ctx.beginPath(); ctx.moveTo(wx, h.y - 2); ctx.lineTo(wx, h.y + 24); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(wx - 12, h.y + 11); ctx.lineTo(wx + 12, h.y + 11); ctx.stroke();
+    // Flower box under the sill.
+    ctx.fillStyle = '#7a5636'; rr(wx - 15, h.y + 25, 30, 9, 3); ctx.fill();
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = ['#e84a7a', '#f6d860', '#ef9db8', '#c9a6e8'][(i + (h.seed | 0)) % 4];
+      ctx.beginPath(); ctx.arc(wx - 11 + i * 7.4, h.y + 24, 3.8, 0, TAU); ctx.fill();
+    }
   }
+  // Lantern beside the door.
+  const dlx = h.x + 27, dly = h.y + hh / 2 - 44;
+  ctx.strokeStyle = '#4a3a28'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(h.x + 17, dly - 12); ctx.lineTo(dlx, dly - 12); ctx.stroke();
+  ctx.fillStyle = '#3a2e20'; rr(dlx - 6, dly - 12, 13, 18, 3); ctx.fill();
+  ctx.fillStyle = `rgba(255,214,110,${0.85 + Math.sin(G.time * 9 + h.seed) * 0.15})`;
+  rr(dlx - 3.6, dly - 8.6, 7.2, 11, 2); ctx.fill();
 }
 function drawStall(s) {
   shadow(s.x + 6, s.y + 26, 52, 13, 0.2);
@@ -1516,6 +1993,34 @@ function drawShrine(s) {
     ctx.fillStyle = `rgba(255,150,70,${0.35 + Math.sin(G.time * 2.4 + s.tier) * 0.2})`;
     ctx.beginPath(); ctx.arc(s.x + sway, s.y - 57, 4.5, 0, TAU); ctx.fill();
   }
+  // Moss creeping up the stone + offering bowls at the base.
+  ctx.fillStyle = 'rgba(93,143,76,.55)';
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(s.x + side * 46 - 6, s.y + 6, 11, 17, 0.2, 0, TAU); ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(s.x + side * 46 + 7, s.y - 40, 7, 12, -0.2, 0, TAU); ctx.fill();
+  }
+  for (const side of [-1, 1]) {
+    const bx = s.x + side * 34, by = s.y + 40;
+    ctx.fillStyle = '#8f8a7a';
+    ctx.beginPath(); ctx.ellipse(bx, by, 15, 6.4, 0, 0, Math.PI); ctx.fill();
+    ctx.fillStyle = lit ? '#ffb347' : '#7a8a96';
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath(); ctx.arc(bx - 7 + i * 7, by - 2.4, 3.4, 0, TAU); ctx.fill();
+    }
+  }
+  // Prayer ribbons tied under the lintel.
+  for (let i = 0; i < 5; i++) {
+    const rx = s.x - 48 + i * 24;
+    const wave = Math.sin(G.time * 3.4 + i * 1.6 + s.tier) * 4;
+    ctx.fillStyle = lit ? ['#e8a83a', '#c94f4f', '#4f7ac9', '#57a05a', '#e8a83a'][i] : '#8a9aa6';
+    ctx.beginPath();
+    ctx.moveTo(rx - 4.4, s.y - 104);
+    ctx.lineTo(rx + 4.4, s.y - 104);
+    ctx.lineTo(rx + wave, s.y - 82);
+    ctx.closePath(); ctx.fill();
+  }
   // Banner flags.
   for (const side of [-1, 1]) {
     const wave = Math.sin(G.time * 3.2 + s.tier + side) * 5;
@@ -1568,6 +2073,12 @@ function drawPerson(x, y, cloak, dir, walkPh, isPlayer, name = '') {
   ctx.moveTo(2, -36); ctx.quadraticCurveTo(15, -20, 13, 8); ctx.lineTo(4, 11);
   ctx.quadraticCurveTo(7, -14, 2, -36);
   ctx.closePath(); ctx.fill();
+  // Cloak trim along the hem.
+  ctx.strokeStyle = isPlayer ? '#ffd76a' : 'rgba(255,255,255,.4)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-14, 8); ctx.quadraticCurveTo(0, 15, 14, 8);
+  ctx.stroke();
   // Belt + satchel.
   ctx.fillStyle = '#6e4a2a'; ctx.fillRect(-13, -10, 27, 6);
   ctx.fillStyle = '#ffd76a'; ctx.fillRect(0, -10, 6, 6);
@@ -1579,6 +2090,21 @@ function drawPerson(x, y, cloak, dir, walkPh, isPlayer, name = '') {
   ctx.fillStyle = '#f2c49b';
   ctx.beginPath(); ctx.arc(18, -11 + armSwing * 0.4, 5, 0, TAU); ctx.fill();
   if (isPlayer) {
+    // Amber scarf + arrow quiver on the back.
+    ctx.fillStyle = '#e8a83a';
+    ctx.beginPath(); ctx.ellipse(1, -33, 11, 5.4, 0.15, 0, TAU); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-8, -31); ctx.lineTo(-15 - Math.sin(walkPh) * 2.4, -12); ctx.lineTo(-6, -14);
+    ctx.closePath(); ctx.fill();
+    ctx.save(); ctx.translate(-13, -24); ctx.rotate(0.5);
+    ctx.fillStyle = '#7a4a2e'; rr(-5, -16, 10, 30, 4); ctx.fill();
+    ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = 2.4;
+    for (const ox of [-2.6, 1.4]) {
+      ctx.beginPath(); ctx.moveTo(ox, -14); ctx.lineTo(ox, -25); ctx.stroke();
+      ctx.fillStyle = '#c94f4f';
+      ctx.beginPath(); ctx.moveTo(ox, -25); ctx.lineTo(ox - 3.4, -19); ctx.lineTo(ox + 3.4, -19); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
     // Hand lantern, always warmly lit.
     const lx = 24, ly = 2 + armSwing * 0.4;
     const glow = ctx.createRadialGradient(lx, ly, 2, lx, ly, 46);
@@ -1617,6 +2143,49 @@ function drawPerson(x, y, cloak, dir, walkPh, isPlayer, name = '') {
       ctx.beginPath(); ctx.ellipse(-23, -52, 4, 8 * fl, 0, 0, TAU); ctx.fill();
     }
   }
+  if (!isPlayer) {
+    // Each villager carries the tools of their trade.
+    if (name === 'Mira') { // basket of moonpetals
+      ctx.fillStyle = '#a87c50'; rr(12, -8, 19, 15, 3); ctx.fill();
+      ctx.strokeStyle = '#7a5636'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(21.5, -8, 9, Math.PI, TAU); ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = '#c9a6e8';
+        ctx.beginPath(); ctx.arc(16 + i * 4.4, -10 - (i % 2) * 3, 3.4, 0, TAU); ctx.fill();
+      }
+    } else if (name === 'Bram') { // fishing rod over the shoulder
+      ctx.strokeStyle = '#6e4a2a'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-8, -18); ctx.quadraticCurveTo(6, -52, 30, -66); ctx.stroke();
+      ctx.strokeStyle = 'rgba(240,248,255,.75)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(30, -66); ctx.lineTo(30, -44); ctx.stroke();
+      ctx.fillStyle = '#e84a5a';
+      ctx.beginPath(); ctx.arc(30, -42, 3.4, 0, TAU); ctx.fill();
+    } else if (name === 'Odette') { // tray of berry buns
+      ctx.fillStyle = '#8a6540'; rr(8, -16, 30, 5, 2); ctx.fill();
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = '#e8b878';
+        ctx.beginPath(); ctx.ellipse(15 + i * 9.4, -19, 5.6, 4.4, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#e84a7a';
+        ctx.beginPath(); ctx.arc(15 + i * 9.4, -22.4, 2, 0, TAU); ctx.fill();
+      }
+    } else if (name === 'Fen') { // ferryman's oar
+      ctx.strokeStyle = '#8a6540'; ctx.lineWidth = 4.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-12, 12); ctx.lineTo(14, -44); ctx.stroke();
+      ctx.fillStyle = '#a87c50';
+      ctx.beginPath(); ctx.ellipse(17, -50, 5.4, 11, 0.45, 0, TAU); ctx.fill();
+    } else if (name === 'Sella') { // rolled map
+      ctx.save(); ctx.translate(16, -14); ctx.rotate(0.5);
+      ctx.fillStyle = '#f2e4c8'; rr(-5, -17, 10, 34, 5); ctx.fill();
+      ctx.strokeStyle = '#c94f4f'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-5, -4); ctx.lineTo(5, -4); ctx.stroke();
+      ctx.restore();
+    } else if (name === 'Old Tam') { // lampkeeper's lantern on a pole
+      ctx.strokeStyle = '#4a3a28'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(14, 12); ctx.lineTo(20, -52); ctx.stroke();
+      ctx.fillStyle = '#3a2e20'; rr(13, -68, 15, 19, 3); ctx.fill();
+      ctx.fillStyle = '#ffd76a'; rr(16.4, -64, 8.2, 11, 2); ctx.fill();
+    }
+  }
   // Head + hood.
   ctx.fillStyle = '#f2c49b';
   ctx.beginPath(); ctx.arc(2, -46, 13.5, 0, TAU); ctx.fill();
@@ -1635,8 +2204,14 @@ function drawPerson(x, y, cloak, dir, walkPh, isPlayer, name = '') {
   ctx.fillStyle = 'rgba(240,150,130,.55)';
   ctx.beginPath(); ctx.arc(12, -41, 3.6, 0, TAU); ctx.fill();
   ctx.restore();
-  if (name) {
-    text(name, x, y - 78 - bob, 14.5, '#ffffff', 'center', 800);
+  if (name && G.mode !== 'title') {
+    ctx.font = '800 14.5px "Trebuchet MS", Verdana, sans-serif';
+    const nw = ctx.measureText(name).width + 18;
+    ctx.fillStyle = 'rgba(16,28,42,.62)';
+    rr(x - nw / 2, y - 92 - bob, nw, 23, 11); ctx.fill();
+    ctx.strokeStyle = 'rgba(232,200,130,.5)'; ctx.lineWidth = 1.6;
+    rr(x - nw / 2, y - 92 - bob, nw, 23, 11); ctx.stroke();
+    text(name, x, y - 80 - bob, 14.5, '#ffffff', 'center', 800);
   }
 }
 
@@ -1693,6 +2268,40 @@ function drawBoatAndPlayer() {
     ctx.beginPath();
     ctx.moveTo(2, -118); ctx.lineTo(34 + Math.sin(G.time * 6) * 4, -110); ctx.lineTo(2, -102);
     ctx.closePath(); ctx.fill();
+    // Lantern emblem painted on the sail.
+    const ex = 22 + billow * 0.42, ey = -68;
+    ctx.fillStyle = 'rgba(58,46,32,.9)';
+    rr(ex - 8, ey - 13, 16, 23, 4); ctx.fill();
+    ctx.fillStyle = '#ffb347';
+    rr(ex - 5, ey - 9, 10, 15, 3); ctx.fill();
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath(); ctx.arc(ex, ey - 1, 3.4, 0, TAU); ctx.fill();
+    // Cargo: a crate and a coil of rope aft.
+    ctx.fillStyle = '#a87c50'; rr(-58, -16, 24, 20, 3); ctx.fill();
+    ctx.strokeStyle = '#7a5636'; ctx.lineWidth = 2.6;
+    rr(-58, -16, 24, 20, 3); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-58, -16); ctx.lineTo(-34, 4); ctx.stroke();
+    ctx.strokeStyle = '#c8a878'; ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.ellipse(-24, 2, 11, 5, 0, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(-24, 2, 6.4, 3, 0, 0, TAU); ctx.stroke();
+    // Bow foam when under way.
+    const boatSpeed = player.inBoat ? Math.hypot(boat.vx, boat.vy) : 0;
+    if (boatSpeed > 60) {
+      ctx.strokeStyle = 'rgba(240,252,255,.8)'; ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        ctx.globalAlpha = 0.55 - i * 0.15;
+        ctx.lineWidth = 3.4 - i * 0.7;
+        ctx.beginPath();
+        ctx.moveTo(80 + i * 13, 8 + i * 5);
+        ctx.quadraticCurveTo(52, 20 + i * 7, 6 - i * 16, 26 + i * 6);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(80 + i * 13, -2 - i * 3);
+        ctx.quadraticCurveTo(54, -12 - i * 5, 14 - i * 14, -14 - i * 5);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
     // Bow lantern.
     const glow = ctx.createRadialGradient(76, -22, 2, 76, -22, 52);
     glow.addColorStop(0, 'rgba(255,215,120,.55)');
@@ -1750,6 +2359,19 @@ function drawEnemy(e) {
     const look = clamp((player.x - e.x) / 90, -2, 2);
     ctx.beginPath(); ctx.arc(-7 + look, -3, 1.9, 0, TAU); ctx.fill();
     ctx.beginPath(); ctx.arc(7 + look, -3, 1.9, 0, TAU); ctx.fill();
+    // Leaf crest + fangs.
+    ctx.fillStyle = '#5d8f4c';
+    for (const a of [-0.5, 0, 0.5]) {
+      ctx.save(); ctx.rotate(a);
+      ctx.beginPath(); ctx.ellipse(0, -23, 4.6, 10, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = '#fff';
+    for (const fx of [-4.4, 4.4]) {
+      ctx.beginPath();
+      ctx.moveTo(fx - 2.4, 7); ctx.lineTo(fx + 2.4, 7); ctx.lineTo(fx, 13);
+      ctx.closePath(); ctx.fill();
+    }
     ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 2.6;
     ctx.beginPath(); ctx.moveTo(-11, -11); ctx.lineTo(-3, -7); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(11, -11); ctx.lineTo(3, -7); ctx.stroke();
@@ -1762,8 +2384,20 @@ function drawEnemy(e) {
     ctx.beginPath(); ctx.ellipse(0, -12 + bob * 0.4, 26, 21, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = hurt ? '#fff' : '#6d9a56';
     ctx.beginPath(); ctx.ellipse(-6, -20 + bob * 0.4, 16, 12, 0, 0, TAU); ctx.fill();
+    // Aim telegraph: dotted line + swelling sac before a spit.
+    if (e.state === 'chase' && e.shootCd < 0.5 && !player.inBoat) {
+      ctx.save();
+      ctx.setLineDash([4, 9]);
+      ctx.strokeStyle = `rgba(158,217,90,${0.35 + (0.5 - e.shootCd) * 0.9})`;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(e.x + 14, e.y - 26);
+      ctx.lineTo(player.x, player.y - 22);
+      ctx.stroke();
+      ctx.restore();
+    }
     // Bulging sac that swells before a spit.
-    const swell = e.shootCd < 0.45 ? 1.45 : 1;
+    const swell = e.shootCd < 0.5 ? 1 + (0.5 - e.shootCd) * 1.1 : 1;
     ctx.fillStyle = '#9ed95a';
     ctx.beginPath(); ctx.arc(14, -26 + bob * 0.4, 11 * swell, 0, TAU); ctx.fill();
     ctx.fillStyle = 'rgba(240,255,210,.8)';
@@ -1783,6 +2417,21 @@ function drawEnemy(e) {
     ctx.beginPath(); ctx.arc(3, -24 + bob * 0.4, 2.3, 0, TAU); ctx.fill();
     ctx.restore();
   } else { // stone brute
+    // Charge telegraph: a red lane toward the keeper while it winds up.
+    if (e.windup > 0 && !player.inBoat) {
+      const a = Math.atan2(player.y - e.y, player.x - e.x);
+      ctx.save();
+      ctx.translate(e.x, e.y + 6); ctx.rotate(a);
+      const lane = ctx.createLinearGradient(0, 0, 330, 0);
+      lane.addColorStop(0, 'rgba(232,74,90,.34)');
+      lane.addColorStop(1, 'rgba(232,74,90,0)');
+      ctx.fillStyle = lane;
+      ctx.fillRect(26, -27, 330, 54);
+      ctx.strokeStyle = 'rgba(255,120,110,.75)'; ctx.lineWidth = 2.4;
+      ctx.setLineDash([10, 8]);
+      ctx.strokeRect(26, -27, 330, 54);
+      ctx.restore();
+    }
     shadow(e.x, e.y + 22, 40, 13, 0.26);
     ctx.save(); ctx.translate(e.x, e.y + Math.sin(e.ph * 0.7) * 2);
     const rock = hurt ? '#d8dce4' : '#8d929c';
@@ -1921,7 +2570,7 @@ function drawLightAndWeather(camX, camY) {
     for (const l of lanternPosts) pool(l.x + 16, l.y - 50, 105, 0.2);
     for (const c of campfires) pool(c.x, c.y - 22, 155, 0.28);
     for (const h of houses) pool(h.x, h.y, 120, 0.13);
-    pool(player.x, player.y - 24, player.torchOn ? 275 : 130, player.torchOn ? 0.3 : 0.2);
+    pool(player.x, player.y - 24, (player.torchOn ? 275 : 130) + blessCount('lamp') * 58, player.torchOn ? 0.3 : 0.2);
     if (player.inBoat) pool(boat.x + 76 * player.dir, boat.y - 22, 150, 0.24);
     ctx.restore();
   }
@@ -2007,7 +2656,19 @@ function drawHUD() {
     ctx.restore();
   }
   text(sub, 418, 62, 15, '#c8d8e4', 'left', 700);
-
+  // Twelve lantern pips: gold burns, grey still dreams.
+  for (let i = 0; i < 12; i++) {
+    const px = 636 + i * 19.5, py = 62;
+    ctx.fillStyle = shrines[i].lit ? '#ffd76a' : 'rgba(200,216,228,.32)';
+    rr(px - 5.4, py - 8, 10.8, 16, 3.4); ctx.fill();
+    if (shrines[i].lit) {
+      ctx.fillStyle = '#fff3c4';
+      ctx.beginPath(); ctx.arc(px, py, 2.8, 0, TAU); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(58,46,32,.85)';
+    rr(px - 6.4, py - 11.4, 12.8, 4.4, 2); ctx.fill();
+  }
+  drawCompass(obj);
   drawMinimap();
   drawClock();
 
@@ -2017,11 +2678,11 @@ function drawHUD() {
     ['wood', inv.wood, '#c98a5a'], ['stone', inv.stone, '#b8bcc4'],
     ['herb', inv.herb, '#c9a6e8'], ['berry', inv.berry, '#f28ab0'],
     ['ember', inv.ember, '#ffb347'], ['arrow', inv.arrow, '#e8dcc0'],
-    ['potion', inv.potion, '#a8e8a0'],
+    ['potion', inv.potion, '#a8e8a0'], ['fish', inv.fish || 0, '#a8d8e8'],
   ];
-  panel(16, VH - 64, 512, 50);
+  panel(16, VH - 64, 556, 50);
   items.forEach(([name, count, color], i) => {
-    const x = 44 + i * 72, y = VH - 39;
+    const x = 42 + i * 67, y = VH - 39;
     drawItemIcon(name, x, y, color);
     text(String(count), x + 17, y + 1, 18, '#fff', 'left', 800);
   });
@@ -2029,7 +2690,7 @@ function drawHUD() {
   // Controls hint (bottom right).
   panel(VW - 452, VH - 64, 436, 50, 0.62);
   text('WASD move/sail · SHIFT sprint · SPACE/click sword · F bow', VW - 234, VH - 48, 14.5, '#e8eef4', 'center', 700);
-  text('E interact · C craft · Q quests · N map · R potion · M mute', VW - 234, VH - 27, 14.5, '#b8c8d4', 'center', 700);
+  text('E interact · V fish · C craft · Q quests · N map · M mute', VW - 234, VH - 27, 14.5, '#b8c8d4', 'center', 700);
 
   // Interact prompt.
   if (G.prompt && G.mode === 'play') {
@@ -2050,20 +2711,21 @@ function drawHUD() {
   if (G.banner) {
     const a = clamp(Math.min(G.banner.t, 3.6 - G.banner.t) * 2.2, 0, 1);
     ctx.globalAlpha = a;
-    const grad = ctx.createLinearGradient(0, 150, 0, 262);
+    const grad = ctx.createLinearGradient(0, 112, 0, 208);
     grad.addColorStop(0, 'rgba(16,28,42,0)');
-    grad.addColorStop(0.25, 'rgba(16,28,42,.82)');
-    grad.addColorStop(0.78, 'rgba(16,28,42,.82)');
+    grad.addColorStop(0.22, 'rgba(16,28,42,.82)');
+    grad.addColorStop(0.8, 'rgba(16,28,42,.82)');
     grad.addColorStop(1, 'rgba(16,28,42,0)');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 148, VW, 118);
+    ctx.fillRect(0, 110, VW, 100);
     ctx.strokeStyle = 'rgba(232,200,130,.8)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(240, 176); ctx.lineTo(VW - 240, 176); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(240, 240); ctx.lineTo(VW - 240, 240); ctx.stroke();
-    text(G.banner.title, VW / 2, 202, 40, '#ffe9b0', 'center', 800, 'Georgia, "Times New Roman", serif');
-    if (G.banner.sub) text(G.banner.sub, VW / 2, 230, 17.5, '#e8eef4', 'center', 700);
+    ctx.beginPath(); ctx.moveTo(240, 132); ctx.lineTo(VW - 240, 132); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(240, 190); ctx.lineTo(VW - 240, 190); ctx.stroke();
+    text(G.banner.title, VW / 2, 154, 37, '#ffe9b0', 'center', 800, 'Georgia, "Times New Roman", serif');
+    if (G.banner.sub) text(G.banner.sub, VW / 2, 180, 16.5, '#e8eef4', 'center', 700);
     ctx.globalAlpha = 1;
   }
+  if (G.panel === 'blessing') drawBlessingPanel();
   if (G.dialogue) drawDialogue();
   if (G.panel === 'craft') drawCraftPanel();
   if (G.panel === 'quests') drawQuestPanel();
@@ -2110,6 +2772,16 @@ function drawItemIcon(name, x, y, color) {
     ctx.beginPath(); ctx.moveTo(13, -13); ctx.lineTo(4, -11); ctx.lineTo(11, -4); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#c94f4f';
     ctx.beginPath(); ctx.moveTo(-10, 9); ctx.lineTo(-13, 2); ctx.lineTo(-6, 5); ctx.lineTo(-3, 12); ctx.closePath(); ctx.fill();
+  } else if (name === 'fish') {
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.ellipse(0, 0, 12, 6.4, 0, 0, TAU); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-10, 0); ctx.lineTo(-17, -7); ctx.lineTo(-17, 7);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#20303e';
+    ctx.beginPath(); ctx.arc(6.4, -1.6, 1.9, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(32,48,62,.55)'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(2, 0, 5.4, -1.1, 1.1); ctx.stroke();
   } else { // potion
     ctx.fillStyle = '#a8d8e8'; rr(-4, -13, 8, 7, 2); ctx.fill();
     ctx.fillStyle = color;
@@ -2118,6 +2790,45 @@ function drawItemIcon(name, x, y, color) {
     ctx.beginPath(); ctx.arc(-3.4, 0, 3.2, 0, TAU); ctx.fill();
   }
   ctx.restore();
+}
+
+function drawCompass(obj) {
+  const x = 356, y = 84, w = 568, h = 27;
+  panel(x, y, w, h, 0.66);
+  ctx.save();
+  rr(x + 4, y + 3, w - 8, h - 6, 9); ctx.clip();
+  const bearing = Math.atan2(Math.cos(player.face), -Math.sin(player.face));
+  const pxPerRad = 300;
+  const cx = x + w / 2;
+  ctx.strokeStyle = 'rgba(200,216,228,.5)'; ctx.lineWidth = 2;
+  for (let d = -90; d <= 90; d += 15) {
+    const tx = cx + d * Math.PI / 180 * pxPerRad;
+    ctx.beginPath();
+    ctx.moveTo(tx, y + h - 4);
+    ctx.lineTo(tx, y + h - (d % 45 === 0 ? 11 : 7));
+    ctx.stroke();
+  }
+  const cardinals = [[0, 'N'], [Math.PI / 2, 'E'], [Math.PI, 'S'], [-Math.PI / 2, 'W'],
+    [Math.PI / 4, 'NE'], [3 * Math.PI / 4, 'SE'], [-3 * Math.PI / 4, 'SW'], [-Math.PI / 4, 'NW']];
+  for (const [a, label] of cardinals) {
+    const off = angDiff(a, bearing) * pxPerRad;
+    if (Math.abs(off) > w / 2 - 22) continue;
+    text(label, cx + off, y + 12, label.length === 1 ? 15 : 11.5,
+      label === 'N' ? '#ffd76a' : '#e8eef4', 'center', 800);
+  }
+  if (obj && obj.target) {
+    const ta = Math.atan2(obj.target.x - player.x, -(obj.target.y - player.y));
+    const off = clamp(angDiff(ta, bearing) * pxPerRad, -w / 2 + 18, w / 2 - 18);
+    ctx.fillStyle = '#ffd76a';
+    ctx.save(); ctx.translate(cx + off, y + h / 2); ctx.rotate(Math.PI / 4);
+    ctx.fillRect(-5.4, -5.4, 10.8, 10.8);
+    ctx.restore();
+  }
+  ctx.restore();
+  ctx.fillStyle = '#ffe9b0';
+  ctx.beginPath();
+  ctx.moveTo(cx, y + h + 1); ctx.lineTo(cx - 7, y + h - 8); ctx.lineTo(cx + 7, y + h - 8);
+  ctx.closePath(); ctx.fill();
 }
 
 function drawMinimap() {
@@ -2196,6 +2907,36 @@ function drawDialogue() {
   if (line) text(line, 226, ly, 18, '#f2f5f8', 'left', 600);
 }
 
+function drawBlessingPanel() {
+  if (!G.blessingChoices) return;
+  const x = VW - 392, y = 206, w = 376, h = 438;
+  panel(x, y, w, h, 0.94);
+  text('Shrine Blessing', x + 26, y + 36, 25, '#ffe9b0', 'left', 800, 'Georgia, serif');
+  text('choose 1–3', x + w - 26, y + 36, 14, '#b8c8d4', 'right', 700);
+  text('The lantern light settles on you. Pick one:', x + 26, y + 64, 14.5, '#c8d8e4', 'left', 700);
+  blessingCards = [];
+  G.blessingChoices.forEach((b, i) => {
+    const cy = y + 84 + i * 116;
+    const hover = mouse.x > x + 18 && mouse.x < x + w - 18 && mouse.y > cy && mouse.y < cy + 104;
+    ctx.fillStyle = hover ? 'rgba(255,215,120,.22)' : 'rgba(255,233,176,.1)';
+    rr(x + 18, cy, w - 36, 104, 12); ctx.fill();
+    ctx.strokeStyle = hover ? '#ffd76a' : 'rgba(232,200,130,.55)'; ctx.lineWidth = 2;
+    rr(x + 18, cy, w - 36, 104, 12); ctx.stroke();
+    // Glyph medallion.
+    ctx.fillStyle = 'rgba(255,215,120,.2)';
+    ctx.beginPath(); ctx.arc(x + 62, cy + 52, 31, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#e8c882'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x + 62, cy + 52, 31, 0, TAU); ctx.stroke();
+    text(b.glyph, x + 62, cy + 54, 30, '#ffd76a', 'center', 800);
+    keyCap(String(i + 1), x + 106, cy + 30);
+    const owned = blessCount(b.id);
+    text(b.name + (owned ? `  ×${owned}` : ''), x + 142, cy + 31, 18.5, '#ffffff', 'left', 800);
+    text(b.desc, x + 106, cy + 62, 14.5, '#c8d8e4', 'left', 700);
+    text(owned ? 'Stacks with your current blessing' : 'New blessing', x + 106, cy + 84, 13, '#9ab0be', 'left', 700);
+    blessingCards.push({ x: x + 18, y: cy, w: w - 36, h: 104 });
+  });
+}
+
 function drawCraftPanel() {
   const x = VW - 392, y = 210, w = 360, h = 330;
   panel(x, y, w, h, 0.92);
@@ -2226,6 +2967,11 @@ function questLines() {
   if (G.quests.sprites === 2) lines.push(['Sprites in the Nets (Bram)', 'Complete — 6 embers earned', true]);
   if (G.quests.herbs === 0 || G.quests.sprites === 0)
     lines.push(['Village folk need help', 'Talk to Mira and Bram in the harbour village', false]);
+  lines.push(['Hidden treasure chests', `${G.stats.chests} / 6 found — they sparkle in far corners`, G.stats.chests === 6]);
+  const owned = BLESSINGS.filter(b => blessCount(b.id) > 0)
+    .map(b => `${b.name}${blessCount(b.id) > 1 ? ' ×' + blessCount(b.id) : ''}`);
+  lines.push(['Shrine blessings', owned.length ? owned.join(' · ') : 'Relight a shrine to choose your first', owned.length >= 12]);
+  lines.push(['Lantern trout', `${G.stats.fish} caught — V by the water, H to eat`, false]);
   return lines;
 }
 function drawQuestPanel() {
@@ -2292,12 +3038,50 @@ function drawTitle() {
   grad.addColorStop(1, 'rgba(10,20,38,.72)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, VW, VH);
-  text('LANTERNFALL ISLE', VW / 2, 118, 76, '#ffe9b0', 'center', 800, 'Georgia, "Times New Roman", serif');
-  text('Relight 12 Shrines by Boat, Bow & Blade', VW / 2, 172, 30, '#ffffff', 'center', 700, 'Georgia, serif');
+  // A garland of paper lanterns strung across the top of the vista.
+  for (let i = 0; i < 13; i++) {
+    const lx = 70 + i * 95;
+    const ly = 34 + Math.sin(i / 12 * Math.PI) * 30 + Math.sin(G.time * 1.7 + i * 1.9) * 3.4;
+    ctx.strokeStyle = 'rgba(20,30,44,.75)'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(lx - 47, ly - 26); ctx.quadraticCurveTo(lx, ly - 12, lx + 47, ly - 26); ctx.stroke();
+    const cols = ['#ffb347', '#e84a7a', '#4f7ac9', '#57a05a', '#ffd76a'];
+    const glow = ctx.createRadialGradient(lx, ly, 2, lx, ly, 44);
+    glow.addColorStop(0, 'rgba(255,205,110,.42)');
+    glow.addColorStop(1, 'rgba(255,180,70,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(lx, ly, 44, 0, TAU); ctx.fill();
+    ctx.fillStyle = cols[i % 5];
+    ctx.beginPath(); ctx.ellipse(lx, ly, 15, 18, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(90,50,20,.45)'; ctx.lineWidth = 1.8;
+    for (const ox of [-8, 0, 8]) {
+      ctx.beginPath(); ctx.ellipse(lx + ox * 0.55, ly, 6.4, 17, 0, 0, TAU); ctx.stroke();
+    }
+    ctx.fillStyle = '#3a2e20';
+    rr(lx - 6, ly - 21, 12, 5, 2); ctx.fill();
+    rr(lx - 6, ly + 16, 12, 5, 2); ctx.fill();
+  }
+  // Fireflies drifting over the title vista.
+  for (let i = 0; i < 34; i++) {
+    const fx = (hash2(i, 41) * VW + Math.sin(G.time * 0.6 + i * 2.4) * 26 + VW) % VW;
+    const fy = 260 + hash2(i, 53) * 400 + Math.cos(G.time * 0.8 + i * 1.7) * 15;
+    ctx.globalAlpha = 0.35 + Math.abs(Math.sin(G.time * 1.8 + i * 2.1)) * 0.6;
+    ctx.fillStyle = '#e8ffa8';
+    ctx.beginPath(); ctx.arc(fx, fy, 2.8, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  text('LANTERNFALL ISLE', VW / 2, 128, 76, '#ffe9b0', 'center', 800, 'Georgia, "Times New Roman", serif');
+  text('Relight 12 Shrines by Boat, Bow & Blade', VW / 2, 180, 30, '#ffffff', 'center', 700, 'Georgia, serif');
+  for (let i = 0; i < 12; i++) {
+    const px = VW / 2 - 121 + i * 22;
+    ctx.fillStyle = '#ffd76a';
+    rr(px - 6, 196, 12, 17, 3.6); ctx.fill();
+    ctx.fillStyle = '#3a2e20';
+    rr(px - 7, 192.4, 14, 5, 2); ctx.fill();
+  }
   text('Sail the lake, roam eight biomes, fight thorn sprites and stone brutes,',
-    VW / 2, 216, 19, '#e8eef4', 'center', 600);
-  text('gather, craft, and bring the lanterns home — one shrine at a time.',
-    VW / 2, 242, 19, '#e8eef4', 'center', 600);
+    VW / 2, 234, 19, '#e8eef4', 'center', 600);
+  text('choose a blessing at every shrine, hunt six hidden chests, fish the dock.',
+    VW / 2, 260, 19, '#e8eef4', 'center', 600);
   titleButtons = [];
   const save = loadSave();
   const mkBtn = (label, y, action) => {
@@ -2320,7 +3104,7 @@ function drawTitle() {
   const controls = [
     ['WASD', 'move / sail'], ['E', 'board · talk · relight'], ['SPACE / click', 'sword'],
     ['F / right-click', 'bow'], ['SHIFT', 'sprint'], ['C', 'craft'],
-    ['Q', 'quests'], ['N', 'map'], ['R / G', 'potion / berry'],
+    ['Q', 'quests'], ['N', 'map'], ['V / H', 'fish / eat fish'],
   ];
   controls.forEach(([k, what], i) => {
     const cx = VW / 2 - 396 + (i % 3) * 288;
@@ -2350,23 +3134,26 @@ function drawWin() {
   text('All twelve lantern shrines relit — Lanternfall is itself again.',
     VW / 2, 222, 21, '#ffffff', 'center', 700);
   const score = 12000 + G.stats.felled * 25 + G.stats.gathered * 5 + G.stats.crafted * 15
+    + G.stats.chests * 220 + G.stats.fish * 30
     - Math.floor(G.playTime) - G.stats.deaths * 150;
-  panel(VW / 2 - 280, 262, 560, 252, 0.9);
+  panel(VW / 2 - 280, 246, 560, 316, 0.9);
   const rows = [
     ['Time on the island', fmtTime(G.playTime)],
     ['Foes felled', String(G.stats.felled)],
     ['Items gathered', String(G.stats.gathered)],
     ['Things crafted', String(G.stats.crafted)],
+    ['Treasure chests found', `${G.stats.chests} / 6`],
+    ['Lantern trout caught', String(G.stats.fish)],
     ['Times the lanterns carried you home', String(G.stats.deaths)],
     ['Keeper score', String(Math.max(0, score))],
   ];
   rows.forEach(([k, v], i) => {
-    const y = 302 + i * 38;
+    const y = 284 + i * 37;
     const last = i === rows.length - 1;
     text(k, VW / 2 - 240, y, last ? 20 : 17.5, last ? '#ffd76a' : '#c8d8e4', 'left', last ? 800 : 700);
     text(v, VW / 2 + 240, y, last ? 24 : 18, last ? '#ffe9b0' : '#fff', 'right', 800);
   });
-  text('Press Enter or click to play again', VW / 2, 578, 20, '#ffd76a', 'center', 800);
+  text('Press Enter or click to play again', VW / 2, 600, 20, '#ffd76a', 'center', 800);
 }
 function drawDead() {
   ctx.fillStyle = `rgba(24,8,20,${clamp(1 - G.deadT / 2.4, 0, 0.72)})`;
@@ -2448,6 +3235,18 @@ function stageShot(name) {
         color: 'rgba(230,248,255,.34)', grav: 0,
       });
     }
+    birds.forEach((b, i) => {
+      b.x = 1890 + i * 62; b.y = 1752 + (i % 3) * 56; b.ph = i * 1.37;
+    });
+    for (let i = 0; i < 30; i++) {
+      const t = i / 30;
+      particles.push({
+        x: boat.x - 66 - t * 260 + (hash2(i, 9) - 0.5) * (20 + t * 74),
+        y: boat.y + 30 + t * 38 + (hash2(i, 11) - 0.5) * 20,
+        vx: 0, vy: 0, t: 1.4, maxT: 1.4, size: 2 + t * 4,
+        color: 'rgba(255,255,255,.5)', grav: 0,
+      });
+    }
     banner('Sail to the First Shrine', 'E to board · WASD to sail · E to step ashore and relight it');
     G.prompt = 'WASD sail  ·  E step ashore at the shrine islet';
     toast('Quest: Relight the twelve shrines', '#ffe9b0');
@@ -2458,9 +3257,11 @@ function stageShot(name) {
     G.cam.x = 1020; G.cam.y = 1935;
     const mira = npcs[0];
     mira.x = 928; mira.y = 1986; mira.dir = 1;
-    npcs[1].x = 1130; npcs[1].y = 1908;
-    npcs[2].x = 905; npcs[2].y = 2044;
-    npcs[5].x = 1086; npcs[5].y = 2062;
+    npcs[1].x = 1146; npcs[1].y = 1962; npcs[1].dir = -1;   // Bram, rod over shoulder
+    npcs[2].x = 888; npcs[2].y = 2058;                      // Odette with her bun tray
+    npcs[3].x = 1224; npcs[3].y = 2052; npcs[3].dir = -1;   // Fen the ferryman, oar in hand
+    npcs[4].x = 1048; npcs[4].y = 1904;                     // Sella with her map
+    npcs[5].x = 1072; npcs[5].y = 2078;                     // Old Tam and his lamp pole
     G.quests.herbs = 1;
     player.inv.herb = 3;
     shrines[0].lit = true; shrines[1].lit = true;
@@ -2489,7 +3290,11 @@ function stageShot(name) {
       spawnEnemy(type, x, y, 4);
       const e = enemies[enemies.length - 1];
       e.state = 'chase'; e.hp = Math.ceil(e.maxHp * 0.62);
+      if (type === 'brute') e.windup = 0.5;      // charge lane showing
+      if (type === 'spitter') e.shootCd = 0.32;  // aim line + swollen sac
     }
+    G.blessings = { blade: 1 };
+    player.inv.fish = 2;
     arrows.push({ x: player.x + 120, y: player.y - 64, vx: 700, vy: -260, t: 1 });
     arrows.push({ x: player.x + 64, y: player.y - 44, vx: 700, vy: -260, t: 1 });
     globs.push({ x: s.x + 150, y: s.y + 52, vx: -300, vy: 60, t: 1 });
@@ -2513,7 +3318,12 @@ function stageShot(name) {
     G.cam.x = 2506; G.cam.y = 2036;
     campfires.push({ x: 2544, y: 2162 });
     enemies = enemies.filter(e => dist(e.x, e.y, player.x, player.y) > 620);
-    G.panel = 'craft';
+    player.inv.fish = 2;
+    G.stats.chests = 3; G.stats.fish = 5;
+    G.blessings = { blade: 1, boots: 1 };
+    chests[0].x = 2412; chests[0].y = 2152; chests[0].opened = true;
+    G.blessingChoices = [BLESSINGS[0], BLESSINGS[3], BLESSINGS[4]];
+    G.panel = 'blessing';
     for (let i = 0; i < 42; i++) {
       particles.push({
         x: G.cam.x + (hash2(i, 21) - 0.5) * 1150,
@@ -2521,7 +3331,7 @@ function stageShot(name) {
         vx: 0, vy: 0, t: 2.6, maxT: 2.6, size: 3.2, color: '#e8ffa8', grav: 0,
       });
     }
-    banner('Seven shrines burn again', 'Craft a torch, rest at campfires, and push into the dark');
+    toast('Seven shrines burn again — the Meadow Shrine offers a blessing', '#ffe9b0');
     G.prompt = '';
   }
 }
